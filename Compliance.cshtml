@@ -1,0 +1,52 @@
+@model ComplianceOverviewDto
+@{
+    ViewData["Title"] = "Compliance monitoring";
+    var maxFlag = Model.FlagCounts.Count == 0 ? 1 : Model.FlagCounts.Values.Max();
+}
+<div class="page-head"><div><h1>Compliance monitoring</h1><p>All supply requests in @User.GetRegion().</p></div></div>
+
+<div class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
+    <partial name="_Stat" model="@(("Requests reviewed", Model.Total.ToString(), "files"))" />
+    <partial name="_Stat" model="@(("Approval rate", $"{Model.ApprovalRate}%", "percent"))" />
+    <partial name="_Stat" model="@(("Avg. review time", $"{Model.AverageReviewHours} h", "stopwatch"))" />
+    <partial name="_Stat" model="@(("Flagged requests", Model.FlaggedRequests.ToString(), "flag"))" />
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">Outcome</div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item d-flex justify-content-between"><span>Pending</span><span class="badge text-bg-warning">@Model.Pending</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Approved</span><span class="badge text-bg-success">@Model.Approved</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Rejected</span><span class="badge text-bg-danger">@Model.Rejected</span></li>
+            </ul>
+        </div>
+        <div class="card">
+            <div class="card-header">Flags raised</div>
+            <div class="card-body">
+                @if (Model.FlagCounts.Count == 0) { <span class="text-muted">No compliance flags.</span> }
+                @foreach (var (flag, count) in Model.FlagCounts.OrderByDescending(f => f.Value))
+                {
+                    <div class="small d-flex justify-content-between"><span>@flag</span><strong>@count</strong></div>
+                    <div class="progress mb-2" style="height: 6px" role="progressbar" aria-label="@flag" aria-valuenow="@count" aria-valuemin="0" aria-valuemax="@maxFlag">
+                        <div class="progress-bar bg-warning" style="width: @(100 * count / maxFlag)%"></div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">Flagged requests awaiting a decision</div>
+            @if (Model.FlaggedPending.Count == 0)
+            {
+                <div class="empty"><i class="bi bi-shield-check"></i>No flagged requests are waiting.</div>
+            }
+            else
+            {
+                <partial name="_VerificationTable" model="Model.FlaggedPending" />
+            }
+        </div>
+    </div>
+</div>

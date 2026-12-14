@@ -1,0 +1,114 @@
+@model ReviewViewModel
+@{
+    var v = Model.Detail.Verification;
+    var quotes = Model.Detail.Quotations;
+    ViewData["Title"] = $"Review request #{v.SupplyRequestId}";
+    var pending = v.Status == VerificationStatus.Pending;
+}
+<div class="page-head">
+    <div>
+        <h1>Request #@v.SupplyRequestId · @v.ItemName</h1>
+        <p>@v.FarmerName · @v.Region · received @Ui.Stamp(v.ReceivedAt)</p>
+    </div>
+    <span class="badge fs-6 @Ui.Badge(v.Status)">@v.Status</span>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="card mb-3">
+            <div class="card-header">Request details</div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item d-flex justify-content-between"><span>Item</span><strong>@v.ItemName</strong></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Category</span><span>@v.Category</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Quantity</span><strong>@Ui.Qty(v.Quantity) @v.Unit</strong></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Needed by</span><span>@Ui.Date(v.PreferredDate)</span></li>
+                <li class="list-group-item"><div class="small text-muted">Delivery location</div>@v.DeliveryLocation</li>
+                @if (!string.IsNullOrEmpty(v.Notes)) { <li class="list-group-item"><div class="small text-muted">Farmer's notes</div>@v.Notes</li> }
+            </ul>
+        </div>
+        <div class="card">
+            <div class="card-header">Automatic compliance screening</div>
+            <div class="card-body">
+                @if (v.ComplianceFlags.Count == 0)
+                {
+                    <span class="text-success"><i class="bi bi-shield-check me-1"></i>No issues detected.</span>
+                }
+                else
+                {
+                    @foreach (var f in v.ComplianceFlags) { <span class="flag">@f</span> }
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card mb-3">
+            <div class="card-header">Supplier quotations (@quotes.Count)</div>
+            @if (quotes.Count == 0)
+            {
+                <div class="empty py-4">No quotations yet. You can still approve; the farmer will choose once suppliers respond.</div>
+            }
+            else
+            {
+                <div class="table-responsive"><table class="table mb-0">
+                    <thead><tr><th>Supplier</th><th class="num">Unit price</th><th class="num">Available</th><th class="num">Total</th><th>Delivery</th><th>Status</th></tr></thead>
+                    <tbody>
+                    @foreach (var q in quotes)
+                    {
+                        <tr>
+                            <td><div class="fw-semibold">@q.CompanyName</div><div class="small text-muted">@q.SupplierName</div></td>
+                            <td class="num">@Ui.Lkr(q.UnitPrice)</td>
+                            <td class="num">@Ui.Qty(q.AvailableQuantity)</td>
+                            <td class="num">@Ui.Lkr(q.TotalPrice)</td>
+                            <td>@q.EstimatedDeliveryDays d</td>
+                            <td><span class="badge @Ui.Badge(q.Status)">@q.Status</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </div>
+
+        @if (pending)
+        {
+            <div class="card">
+                <div class="card-header">Decision</div>
+                <div class="card-body">
+                    <form asp-action="Review" asp-route-id="@v.Id" method="post">
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+                        <div class="mb-3">
+                            <div class="form-check"><input asp-for="Decision.QualityStandardsMet" class="form-check-input" /><label asp-for="Decision.QualityStandardsMet" class="form-check-label">Item meets quality and safety standards</label></div>
+                            <div class="form-check"><input asp-for="Decision.QuantityReasonable" class="form-check-input" /><label asp-for="Decision.QuantityReasonable" class="form-check-label">Quantity is reasonable for the farm size</label></div>
+                            <div class="form-check"><input asp-for="Decision.SupplierCompliant" class="form-check-input" /><label asp-for="Decision.SupplierCompliant" class="form-check-label">Quoting suppliers are registered / compliant</label></div>
+                        </div>
+                        <div class="mb-3">
+                            <label asp-for="Decision.Comments" class="form-label">Comments to the farmer</label>
+                            <textarea asp-for="Decision.Comments" class="form-control" rows="3"></textarea>
+                            <span asp-validation-for="Decision.Comments" class="text-danger small"></span>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="submit" name="Decision.Approved" value="true" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Approve</button>
+                            <button type="submit" name="Decision.Approved" value="false" class="btn btn-outline-danger"><i class="bi bi-x-lg me-1"></i>Reject</button>
+                        </div>
+                        <div class="form-text">All three checks must be ticked to approve.</div>
+                    </form>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="card">
+                <div class="card-header">Decision by @v.OfficerName · @(v.DecidedAt is { } d ? Ui.Stamp(d) : "")</div>
+                <div class="card-body">
+                    <ul class="list-unstyled small mb-2">
+                        <li>@(v.QualityStandardsMet == true ? "✔" : "✘") Quality and safety standards</li>
+                        <li>@(v.QuantityReasonable == true ? "✔" : "✘") Reasonable quantity</li>
+                        <li>@(v.SupplierCompliant == true ? "✔" : "✘") Supplier compliance</li>
+                    </ul>
+                    <p class="mb-0">@v.Comments</p>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

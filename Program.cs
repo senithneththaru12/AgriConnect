@@ -1,24 +1,24 @@
+using AgriConnect.OfficerService.Data;
+using AgriConnect.OfficerService.Services;
 using AgriConnect.Shared.Hosting;
-using AgriConnect.SupplierService.Data;
-using AgriConnect.SupplierService.Services;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddAgriConnectServiceDefaults("Supplier");
+builder.AddAgriConnectServiceDefaults("Officer");
 
-builder.Services.AddDbContext<SupplierDbContext>(o =>
-    o.UseSqlite(builder.Configuration.GetConnectionString("SupplierDb")));
+builder.Services.AddDbContext<OfficerDbContext>(o =>
+    o.UseSqlite(builder.Configuration.GetConnectionString("OfficerDb")));
 
-builder.Services.AddInternalServiceClient<AdminClient, AdminClient>("Admin");
 builder.Services.AddInternalServiceClient<FarmerClient, FarmerClient>("Farmer");
+builder.Services.AddInternalServiceClient<SupplierClient, SupplierClient>("Supplier");
 
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<SupplierDbContext>();
+    var db = scope.ServiceProvider.GetRequiredService<OfficerDbContext>();
     db.Database.EnsureCreated();
-    SupplierSeeder.Seed(db);
+    OfficerSeeder.Seed(db);
 }
 
 app.UseAgriConnectServiceDefaults();

@@ -1,0 +1,29 @@
+@model List<VerificationDto>
+@{
+    var showDecision = Model.Any(v => v.Status != VerificationStatus.Pending);
+}
+<div class="table-responsive"><table class="table table-hover mb-0">
+    <thead>
+        <tr>
+            <th>Request</th><th>Farmer</th><th>Item</th><th class="num">Quantity</th><th>Needed by</th><th>Flags</th>
+            @if (showDecision) { <th>Decided</th> }
+            <th>Status</th><th></th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var v in Model)
+    {
+        <tr>
+            <td>#@v.SupplyRequestId</td>
+            <td>@v.FarmerName</td>
+            <td><div class="fw-semibold">@v.ItemName</div><div class="small text-muted">@v.Category</div></td>
+            <td class="num">@Ui.Qty(v.Quantity) @v.Unit</td>
+            <td>@Ui.Date(v.PreferredDate)</td>
+            <td>@foreach (var f in v.ComplianceFlags) { <span class="flag">@f</span> }</td>
+            @if (showDecision) { <td>@(v.DecidedAt is { } d ? Ui.Stamp(d) : "—")</td> }
+            <td><span class="badge @Ui.Badge(v.Status)">@v.Status</span></td>
+            <td class="text-end"><a class="btn btn-sm @(v.Status == VerificationStatus.Pending ? "btn-primary" : "btn-outline-primary")" asp-controller="Officer" asp-action="Review" asp-route-id="@v.Id">@(v.Status == VerificationStatus.Pending ? "Review" : "View")</a></td>
+        </tr>
+    }
+    </tbody>
+</table></div>

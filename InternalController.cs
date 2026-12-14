@@ -1,123 +1,100 @@
+using AgriConnect.OfficerService.Data;
+using AgriConnect.OfficerService.Services;
 using AgriConnect.Shared;
 using AgriConnect.Shared.Contracts;
-using AgriConnect.Shared.Errors;
 using AgriConnect.Shared.Security;
-using AgriConnect.SupplierService.Data;
-using AgriConnect.SupplierService.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-namespace AgriConnect.SupplierService.Controllers;
+namespace AgriConnect.OfficerService.Controllers;
 
 /// <summary>Service-to-service endpoints (internal API key, not routed by the gateway).</summary>
 [ApiController]
 [Route("api/internal")]
 [InternalApi]
-public class InternalController(SupplierDbContext db) : ControllerBase
+public class InternalController(OfficerDbContext db) : ControllerBase
 {
-    /// <summary>Farmer service → new supply request; this is how regional suppliers get notified. Idempotent.</summary>
-    [HttpPost("requests")]
-    public async Task<IActionResult> ReceiveRequest(SupplyRequestDto request)
+    /// <summary>Admin service → profile for a newly created officer account.</summary>
+    [HttpPost("officers")]
+    public async Task<IActionResult> CreateOfficer(CreateOfficerProfileRequest request)
     {
-        if (await db.IncomingRequests.FindAsync(request.Id) is null)
+        if (await db.Officers.FindAsync(request.UserId) is null)
         {
-            db.IncomingRequests.Add(request.ToIncoming());
+            db.Officers.Add(new Officer
+            {
+                UserId = request.UserId, FullName = request.FullName, Email = request.Email,
+                Phone = request.Phone, Region = request.Region, Designation = request.Designation
+            });
             await db.SaveChangesAsync();
         }
-        return Accepted();
-    }
-
-    /// <summary>Farmer service → request approved / rejected / cancelled.</summary>
-    [HttpPut("requests/{id:int}/status")]
-    public async Task<IActionResult> UpdateRequestStatus(int id, RequestStatusUpdate update)
-    {
-        var incoming = await db.IncomingRequests.FindAsync(id) ?? throw ApiException.NotFound("Supply request");
-        incoming.Status = update.Status;
-
-        // A closed request rejects every quotation that is still pending.
-        if (update.Status is SupplyRequestStatus.Rejected or SupplyRequestStatus.Cancelled)
-        {
-            var pending = await db.Quotations.Where(q => q.SupplyRequestId == id && q.Status == QuotationStatus.Pending).ToListAsync();
-            pending.ForEach(q => q.Status = QuotationStatus.Rejected);
-        }
-        await db.SaveChangesAsync();
         return NoContent();
     }
 
-    /// <summary>Farmer and Officer services → all quotations for a request (for comparison / verification).</summary>
-    [HttpGet("quotations/by-request/{requestId:int}")]
-    public async Task<ActionResult<List<QuotationDto>>> ByRequest(int requestId)
-    {
-        var list = await db.Quotations.AsNoTracking().Include(q => q.Request).Include(q => q.Supplier)
-            .Where(q => q.SupplyRequestId == requestId && q.Status != QuotationStatus.Withdrawn)
-            .OrderBy(q => q.Id).ToListAsync();
-        return list.Select(q => q.ToDto()).ToList();
-    }
-
     /// <summary>
-    /// Farmer service → the farmer chose this quotation. Accepts it, rejects competing quotations,
-    /// reserves stock and schedules the delivery.
+    /// Farmer service → new supply request to verify. Runs the automatic compliance rules and assigns
+    /// the regional officer with the smallest pending queue. Idempotent.
     /// </summary>
-    [HttpPost("quotations/{id:int}/accept")]
-    public async Task<ActionResult<DeliveryDto>> Accept(int id, AcceptQuotationRequest request)
+    [HttpPost("verifications")]
+    public async Task<IActionResult> Receive(SupplyRequestDto request)
     {
-        var quotation = await db.Quotations.Include(q => q.Request).Include(q => q.Supplier).FirstOrDefaultAsync(q => q.Id == id)
-                        ?? throw ApiException.NotFound("Quotation");
-        if (quotation.Status != QuotationStatus.Pending)
-            throw ApiException.Conflict("This quotation is no longer available.");
-        if (!quotation.Request.AcceptsQuotations)
-            throw ApiException.Conflict($"The supply request is {quotation.Request.Status}.");
+        if (await db.Verifications.AnyAsync(v => v.SupplyRequestId == request.Id)) return Accepted();
 
-        quotation.Status = QuotationStatus.Accepted;
-        quotation.Request.Status = SupplyRequestStatus.Ordered;
-
-        var competing = await db.Quotations
-            .Where(q => q.SupplyRequestId == quotation.SupplyRequestId && q.Id != id && q.Status == QuotationStatus.Pending)
-            .ToListAsync();
-        competing.ForEach(q => q.Status = QuotationStatus.Rejected);
-
-        var stockItem = (await db.Inventory.Where(i => i.SupplierId == quotation.SupplierId).ToListAsync())
-            .FirstOrDefault(i => i.Matches(quotation.Request.ItemName));
-        if (stockItem is not null)
+        var regionalOfficers = await db.Officers.Where(o => o.Region == request.Region).Select(o => o.UserId).ToListAsync();
+        int? assignedOfficer = null;
+        if (regionalOfficers.Count > 0)
         {
-            stockItem.StockQuantity = Math.Max(0, stockItem.StockQuantity - quotation.QuotedQuantity);
-            stockItem.UpdatedAt = DateTime.UtcNow;
+            var pendingCounts = await db.Verifications
+                .Where(v => v.Status == VerificationStatus.Pending && v.OfficerId != null && regionalOfficers.Contains(v.OfficerId.Value))
+                .GroupBy(v => v.OfficerId!.Value).Select(g => new { g.Key, Count = g.Count() }).ToListAsync();
+            assignedOfficer = regionalOfficers
+                .OrderBy(id => pendingCounts.FirstOrDefault(p => p.Key == id)?.Count ?? 0).First();
         }
 
-        var delivery = new Delivery
+        db.Verifications.Add(new Verification
         {
-            QuotationId = quotation.Id,
-            SupplyRequestId = quotation.SupplyRequestId,
-            FarmerOrderId = request.FarmerOrderId,
+            SupplyRequestId = request.Id,
             FarmerId = request.FarmerId,
-            FarmerName = quotation.Request.FarmerName,
-            SupplierId = quotation.SupplierId,
-            ItemName = quotation.Request.ItemName,
-            Quantity = quotation.QuotedQuantity,
-            Unit = quotation.Request.Unit,
-            TotalAmount = quotation.TotalPrice,
-            DeliveryLocation = quotation.Request.DeliveryLocation,
-            ExpectedDate = DateTime.Today.AddDays(quotation.EstimatedDeliveryDays)
-        };
-        db.Deliveries.Add(delivery);
+            FarmerName = request.FarmerName,
+            Region = request.Region,
+            ItemName = request.ItemName,
+            Category = request.Category,
+            Quantity = request.Quantity,
+            Unit = request.Unit,
+            DeliveryLocation = request.DeliveryLocation,
+            PreferredDate = request.PreferredDate,
+            Notes = request.Notes,
+            OfficerId = assignedOfficer,
+            ComplianceFlags = string.Join(';', ComplianceRules.Evaluate(request))
+        });
         await db.SaveChangesAsync();
-        return delivery.ToDto();
+        return Accepted();
+    }
+
+    /// <summary>Farmer service → request cancelled (or compensation after a failed submission).</summary>
+    [HttpDelete("verifications/by-request/{supplyRequestId:int}")]
+    public async Task<IActionResult> Withdraw(int supplyRequestId)
+    {
+        var verification = await db.Verifications.FirstOrDefaultAsync(v => v.SupplyRequestId == supplyRequestId);
+        if (verification is { Status: VerificationStatus.Pending })
+        {
+            db.Verifications.Remove(verification);
+            await db.SaveChangesAsync();
+        }
+        return NoContent();
     }
 
     /// <summary>Admin service → analytics.</summary>
     [HttpGet("stats")]
     public async Task<ActionResult<ServiceStatsDto>> Stats()
     {
-        var deliveries = await db.Deliveries.AsNoTracking().ToListAsync();
-        var inventory = await db.Inventory.AsNoTracking().ToListAsync();
-        return new ServiceStatsDto("Supplier", true, new Dictionary<string, decimal>
+        var statuses = await db.Verifications.Select(v => v.Status).ToListAsync();
+        return new ServiceStatsDto("Officer", true, new Dictionary<string, decimal>
         {
-            ["Suppliers"] = await db.Suppliers.CountAsync(),
-            ["Quotations"] = await db.Quotations.CountAsync(),
-            ["Deliveries in progress"] = deliveries.Count(d => d.Status is not (DeliveryStatus.Delivered or DeliveryStatus.Cancelled)),
-            ["Deliveries completed"] = deliveries.Count(d => d.Status == DeliveryStatus.Delivered),
-            ["Delivered value (LKR)"] = deliveries.Where(d => d.Status == DeliveryStatus.Delivered).Sum(d => d.TotalAmount),
-            ["Low stock items"] = inventory.Count(i => i.IsLowStock)
+            ["Officers"] = await db.Officers.CountAsync(),
+            ["Pending verifications"] = statuses.Count(s => s == VerificationStatus.Pending),
+            ["Approved"] = statuses.Count(s => s == VerificationStatus.Approved),
+            ["Rejected"] = statuses.Count(s => s == VerificationStatus.Rejected),
+            ["Recommendations"] = await db.Recommendations.CountAsync()
         });
     }
 }

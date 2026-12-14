@@ -1,0 +1,107 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · AgriConnect</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var role = User.GetRole();
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    string Active(string c, string a) => controller == c && action == a ? "active" : "";
+}
+<nav class="navbar navbar-expand-lg navbar-dark ac-navbar">
+    <div class="container">
+        <a class="navbar-brand fw-semibold" asp-controller="Home" asp-action="Index"><i class="bi bi-flower1 me-1"></i>AgriConnect</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto">
+                @if (role == Roles.Farmer)
+                {
+                    <li class="nav-item"><a class="nav-link @Active("Farmer","Dashboard")" asp-controller="Farmer" asp-action="Dashboard">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Farmer","Requests")" asp-controller="Farmer" asp-action="Requests">Supply requests</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Farmer","Orders")" asp-controller="Farmer" asp-action="Orders">Orders</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Farmer","Crops")" asp-controller="Farmer" asp-action="Crops">My crops</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Farmer","Recommendations")" asp-controller="Farmer" asp-action="Recommendations">Advice</a></li>
+                }
+                else if (role == Roles.Supplier)
+                {
+                    <li class="nav-item"><a class="nav-link @Active("Supplier","Dashboard")" asp-controller="Supplier" asp-action="Dashboard">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Supplier","OpenRequests")" asp-controller="Supplier" asp-action="OpenRequests">Open requests</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Supplier","Quotations")" asp-controller="Supplier" asp-action="Quotations">Quotations</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Supplier","Deliveries")" asp-controller="Supplier" asp-action="Deliveries">Deliveries</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Supplier","Inventory")" asp-controller="Supplier" asp-action="Inventory">Inventory</a></li>
+                }
+                else if (role == Roles.Officer)
+                {
+                    <li class="nav-item"><a class="nav-link @Active("Officer","Dashboard")" asp-controller="Officer" asp-action="Dashboard">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Officer","Pending")" asp-controller="Officer" asp-action="Pending">Verification queue</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Officer","History")" asp-controller="Officer" asp-action="History">History</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Officer","Compliance")" asp-controller="Officer" asp-action="Compliance">Compliance</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Officer","Recommendations")" asp-controller="Officer" asp-action="Recommendations">Recommendations</a></li>
+                }
+                else if (role == Roles.Admin)
+                {
+                    <li class="nav-item"><a class="nav-link @Active("Admin","Dashboard")" asp-controller="Admin" asp-action="Dashboard">Analytics</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Admin","Users")" asp-controller="Admin" asp-action="Users">Users</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Admin","Activity")" asp-controller="Admin" asp-action="Activity">Activity log</a></li>
+                }
+                <li class="nav-item"><a class="nav-link @Active("Home","Marketplace")" asp-controller="Home" asp-action="Marketplace">Marketplace</a></li>
+            </ul>
+            <div class="d-flex align-items-center gap-2">
+                @if (signedIn)
+                {
+                    <span class="navbar-text small text-white-50 d-none d-xl-inline text-nowrap">
+                        <i class="bi bi-person-circle"></i> @User.GetFullName() · @role · @User.GetRegion()
+                    </span>
+                    <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                        <button class="btn btn-sm btn-outline-light" type="submit">Sign out</button>
+                    </form>
+                }
+                else
+                {
+                    <a class="btn btn-sm btn-light" asp-controller="Account" asp-action="Login">Sign in</a>
+                }
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-4">
+    @if (TempData["Success"] is string ok)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-1"></i>@ok
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["Error"] is string err)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle me-1"></i>@err
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @RenderBody()
+</main>
+
+<footer class="border-top py-3 small text-muted">
+    <div class="container d-flex justify-content-between flex-wrap gap-2">
+        <span>AgriConnect · Service-oriented agricultural platform</span>
+        <span>Client app → API Gateway → Admin · Farmer · Supplier · Officer services</span>
+    </div>
+</footer>
+
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

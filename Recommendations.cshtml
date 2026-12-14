@@ -1,62 +1,26 @@
-@model OfficerRecommendationsViewModel
+@model List<RecommendationDto>
 @{
-    ViewData["Title"] = "Recommendations";
+    ViewData["Title"] = "Officer advice";
 }
-<div class="page-head"><div><h1>Recommendations</h1><p>Send expert advice to one farmer or to every farmer in a region.</p></div></div>
-<div class="row g-3">
-    <div class="col-lg-5">
-        <div class="card">
-            <div class="card-header">New recommendation</div>
-            <div class="card-body">
-                <form asp-action="Recommendations" method="post">
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
-                    <div class="mb-3">
-                        <label asp-for="Form.FarmerId" class="form-label">Send to</label>
-                        <select asp-for="Form.FarmerId" class="form-select">
-                            <option value="">All farmers in @User.GetRegion()</option>
-                            @foreach (var f in Model.Farmers)
-                            {
-                                <option value="@f.UserId">@f.FullName — @f.FarmName</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="Form.Category" class="form-label">Category</label>
-                        <select asp-for="Form.Category" asp-items="@(new SelectList(Lookups.RecommendationCategories))" class="form-select"></select>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="Form.Title" class="form-label">Title</label>
-                        <input asp-for="Form.Title" class="form-control" />
-                        <span asp-validation-for="Form.Title" class="text-danger small"></span>
-                    </div>
-                    <div class="mb-3">
-                        <label asp-for="Form.Content" class="form-label">Advice</label>
-                        <textarea asp-for="Form.Content" class="form-control" rows="5"></textarea>
-                        <span asp-validation-for="Form.Content" class="text-danger small"></span>
-                    </div>
-                    <button type="submit" class="btn btn-primary"><i class="bi bi-send me-1"></i>Send</button>
-                </form>
+<div class="page-head"><div><h1>Advice from agriculture officers</h1><p>Personal recommendations and alerts for @User.GetRegion().</p></div></div>
+@if (Model.Count == 0)
+{
+    <div class="card"><div class="empty"><i class="bi bi-chat-left-text"></i>No recommendations yet.</div></div>
+}
+@foreach (var r in Model)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
+                <div>
+                    <span class="badge text-bg-light border me-1">@r.Category</span>
+                    @if (r.FarmerId is not null) { <span class="badge text-bg-success">For you</span> }
+                    else { <span class="badge text-bg-secondary">@r.Region region</span> }
+                </div>
+                <span class="small text-muted">@r.OfficerName · @Ui.Stamp(r.CreatedAt)</span>
             </div>
+            <h2 class="h5 mt-2">@r.Title</h2>
+            <p class="mb-0">@r.Content</p>
         </div>
     </div>
-    <div class="col-lg-7">
-        <div class="card">
-            <div class="card-header">Sent (@Model.Sent.Count)</div>
-            <div class="list-group list-group-flush">
-                @foreach (var r in Model.Sent)
-                {
-                    <div class="list-group-item">
-                        <div class="d-flex justify-content-between small text-muted">
-                            <span>@r.Category · to @(r.FarmerName ?? $"all farmers in {r.Region}")</span>
-                            <span>@Ui.Stamp(r.CreatedAt)</span>
-                        </div>
-                        <div class="fw-semibold">@r.Title</div>
-                        <div class="small">@r.Content</div>
-                    </div>
-                }
-                @if (Model.Sent.Count == 0) { <div class="empty">No recommendations sent yet.</div> }
-            </div>
-        </div>
-    </div>
-</div>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+}

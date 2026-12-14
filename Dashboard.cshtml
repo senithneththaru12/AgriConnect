@@ -1,73 +1,99 @@
-@model PlatformAnalyticsDto
+@model FarmerDashboardDto
 @{
-    ViewData["Title"] = "Platform analytics";
-    var online = Model.Services.Count(s => s.Online);
+    ViewData["Title"] = "Farmer dashboard";
+    var profile = (FarmerProfileDto)ViewBag.Profile;
+    var recs = (List<RecommendationDto>)ViewBag.Recommendations;
 }
 <div class="page-head">
-    <div><h1>Platform analytics</h1><p>Live figures aggregated from every AgriConnect service.</p></div>
-    <a class="btn btn-outline-primary" asp-action="Dashboard"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</a>
+    <div>
+        <h1>Welcome, @profile.FullName</h1>
+        <p>@profile.FarmName · @Ui.Qty(profile.LandSizeAcres) acres · @profile.Region</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-primary" asp-action="NewRequest"><i class="bi bi-plus-lg me-1"></i>New supply request</a>
+        <a class="btn btn-outline-primary" asp-action="CropForm"><i class="bi bi-basket me-1"></i>List a crop</a>
+    </div>
 </div>
 
 <div class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
-    <partial name="_Stat" model="@(("Registered users", Model.TotalUsers.ToString(), "people"))" />
-    <partial name="_Stat" model="@(("Active accounts", Model.ActiveUsers.ToString(), "person-check"))" />
-    <partial name="_Stat" model="@(("Events (24h)", Model.ActivityLast24Hours.ToString(), "activity"))" />
-    <partial name="_Stat" model="@(("Services online", $"{online} / {Model.Services.Count}", "hdd-network"))" />
-</div>
-
-<div class="row g-3 mb-3">
-    @foreach (var s in Model.Services)
-    {
-        <div class="col-md-6 col-xl-3">
-            <div class="card h-100">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <span>@s.Service service</span>
-                    @if (s.Online) { <span class="badge text-bg-success"><i class="bi bi-circle-fill me-1" style="font-size:.5rem"></i>Online</span> }
-                    else { <span class="badge text-bg-danger">Offline</span> }
-                </div>
-                <ul class="list-group list-group-flush">
-                    @foreach (var (name, value) in s.Metrics)
-                    {
-                        <li class="list-group-item d-flex justify-content-between small">
-                            <span>@name</span>
-                            <strong class="num">@(name.Contains("LKR") ? Ui.Lkr(value) : Ui.Qty(value))</strong>
-                        </li>
-                    }
-                    @if (!s.Online) { <li class="list-group-item small text-muted">Statistics unavailable — the service did not respond.</li> }
-                </ul>
-            </div>
-        </div>
-    }
+    <partial name="_Stat" model="@(("Awaiting verification", Model.PendingRequests.ToString(), "hourglass-split"))" />
+    <partial name="_Stat" model="@(("Approved - choose supplier", Model.ApprovedRequests.ToString(), "check2-circle"))" />
+    <partial name="_Stat" model="@(("Active orders", Model.ActiveOrders.ToString(), "truck"))" />
+    <partial name="_Stat" model="@(("Total spent", Ui.Lkr(Model.TotalSpent), "cash-coin"))" />
 </div>
 
 <div class="row g-3">
-    <div class="col-lg-4">
+    <div class="col-lg-8">
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between"><span>Recent supply requests</span><a asp-action="Requests" class="small">View all</a></div>
+            @if (Model.RecentRequests.Count == 0)
+            {
+                <div class="empty"><i class="bi bi-inbox"></i>No supply requests yet.</div>
+            }
+            else
+            {
+                <div class="table-responsive"><table class="table mb-0">
+                    <thead><tr><th>#</th><th>Item</th><th class="num">Quantity</th><th>Preferred date</th><th>Status</th></tr></thead>
+                    <tbody>
+                    @foreach (var r in Model.RecentRequests)
+                    {
+                        <tr>
+                            <td><a asp-action="RequestDetails" asp-route-id="@r.Id">#@r.Id</a></td>
+                            <td>@r.ItemName</td>
+                            <td class="num">@Ui.Qty(r.Quantity) @r.Unit</td>
+                            <td>@Ui.Date(r.PreferredDate)</td>
+                            <td><span class="badge @Ui.Badge(r.Status)">@r.Status</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </div>
         <div class="card">
-            <div class="card-header">Users by role</div>
-            <ul class="list-group list-group-flush">
-                @foreach (var (role, count) in Model.UsersByRole)
-                {
-                    <li class="list-group-item d-flex justify-content-between"><a asp-action="Users" asp-route-role="@role">@role</a><strong>@count</strong></li>
-                }
-            </ul>
+            <div class="card-header d-flex justify-content-between"><span>Recent orders</span><a asp-action="Orders" class="small">View all</a></div>
+            @if (Model.RecentOrders.Count == 0)
+            {
+                <div class="empty"><i class="bi bi-bag"></i>No orders yet.</div>
+            }
+            else
+            {
+                <div class="table-responsive"><table class="table mb-0">
+                    <thead><tr><th>Order</th><th>Item</th><th>Supplier</th><th class="num">Total</th><th>Delivery</th></tr></thead>
+                    <tbody>
+                    @foreach (var o in Model.RecentOrders)
+                    {
+                        <tr>
+                            <td>#@o.Id</td><td>@o.ItemName</td><td>@o.SupplierName</td>
+                            <td class="num">@Ui.Lkr(o.TotalAmount)</td>
+                            <td><span class="badge @Ui.Badge(o.DeliveryStatus)">@Ui.Words(o.DeliveryStatus)</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
         </div>
     </div>
-    <div class="col-lg-8">
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">At a glance</div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item d-flex justify-content-between"><span>Total requests</span><strong>@Model.TotalRequests</strong></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Completed orders</span><strong>@Model.CompletedOrders</strong></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Active crop listings</span><strong>@Model.ActiveCropListings</strong></li>
+            </ul>
+        </div>
         <div class="card">
-            <div class="card-header d-flex justify-content-between"><span>Latest activity</span><a asp-action="Activity" class="small">Full log</a></div>
-            <div class="table-responsive"><table class="table table-sm mb-0">
-                <tbody>
-                @foreach (var a in Model.RecentActivity)
+            <div class="card-header d-flex justify-content-between"><span>Officer advice</span><a asp-action="Recommendations" class="small">View all</a></div>
+            <div class="list-group list-group-flush">
+                @foreach (var r in recs)
                 {
-                    <tr>
-                        <td class="text-nowrap small text-muted">@Ui.Stamp(a.Timestamp)</td>
-                        <td><span class="badge text-bg-light border">@a.ServiceName</span></td>
-                        <td class="fw-semibold small">@a.Action</td>
-                        <td class="small">@a.Details</td>
-                    </tr>
+                    <div class="list-group-item">
+                        <div class="small text-muted">@r.Category · @Ui.Date(r.CreatedAt)</div>
+                        <div class="fw-semibold">@r.Title</div>
+                    </div>
                 }
-                </tbody>
-            </table></div>
+                @if (recs.Count == 0) { <div class="empty py-3">No advice yet.</div> }
+            </div>
         </div>
     </div>
 </div>

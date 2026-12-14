@@ -1,0 +1,121 @@
+@model RequestDetailsViewModel
+@{
+    var r = Model.Request;
+    ViewData["Title"] = $"Request #{r.Id}";
+    var status = r.Status;
+    var verified = status is SupplyRequestStatus.Approved or SupplyRequestStatus.Ordered or SupplyRequestStatus.Completed;
+    var ordered = status is SupplyRequestStatus.Ordered or SupplyRequestStatus.Completed;
+    var pendingQuotes = Model.Quotations.Where(q => q.Status == QuotationStatus.Pending).ToList();
+    var bestId = pendingQuotes.OrderBy(q => q.TotalPrice).ThenBy(q => q.EstimatedDeliveryDays).FirstOrDefault()?.Id;
+}
+<div class="page-head">
+    <div>
+        <h1>Request #@r.Id · @r.ItemName</h1>
+        <p>@Ui.Qty(r.Quantity) @r.Unit · @r.Category · deliver to @r.DeliveryLocation by @Ui.Date(r.PreferredDate)</p>
+    </div>
+    <span class="badge fs-6 @Ui.Badge(status)">@status</span>
+</div>
+
+<div class="workflow-steps mb-4">
+    <span class="done">1 · Submitted</span>
+    <span class="@(Model.Quotations.Count > 0 ? "done" : "")">2 · Quotations (@Model.Quotations.Count)</span>
+    <span class="@(status == SupplyRequestStatus.Rejected ? "fail" : verified ? "done" : "")">3 · Officer @(status == SupplyRequestStatus.Rejected ? "rejected" : "verification")</span>
+    <span class="@(ordered ? "done" : "")">4 · Order confirmed</span>
+    <span class="@(status == SupplyRequestStatus.Completed ? "done" : "")">5 · Delivered</span>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">Officer verification</div>
+            <div class="card-body">
+                @if (r.OfficerName is null)
+                {
+                    <p class="mb-0 text-muted"><i class="bi bi-hourglass-split me-1"></i>Waiting for your agriculture officer to review this request.</p>
+                }
+                else
+                {
+                    <div class="fw-semibold">@r.OfficerName</div>
+                    <p class="mb-0 mt-2">@r.OfficerComment</p>
+                }
+            </div>
+        </div>
+        @if (!string.IsNullOrEmpty(r.Notes))
+        {
+            <div class="card mb-3"><div class="card-header">Your notes</div><div class="card-body">@r.Notes</div></div>
+        }
+        @if (Model.Order is { } order)
+        {
+            <div class="card mb-3">
+                <div class="card-header">Order #@order.Id</div>
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between"><span>Supplier</span><strong>@order.SupplierName</strong></li>
+                    <li class="list-group-item d-flex justify-content-between"><span>Total</span><strong>@Ui.Lkr(order.TotalAmount)</strong></li>
+                    <li class="list-group-item d-flex justify-content-between"><span>Expected</span><strong>@Ui.Date(order.ExpectedDeliveryDate)</strong></li>
+                    <li class="list-group-item d-flex justify-content-between"><span>Delivery</span><span class="badge @Ui.Badge(order.DeliveryStatus)">@Ui.Words(order.DeliveryStatus)</span></li>
+                </ul>
+            </div>
+        }
+        @if (status is SupplyRequestStatus.Submitted or SupplyRequestStatus.Approved)
+        {
+            <form asp-action="CancelRequest" asp-route-id="@r.Id" method="post" onsubmit="return confirm('Cancel this supply request?');">
+                <button class="btn btn-outline-danger btn-sm" type="submit"><i class="bi bi-x-circle me-1"></i>Cancel request</button>
+            </form>
+        }
+    </div>
+
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">Supplier quotations</div>
+            @if (Model.Quotations.Count == 0)
+            {
+                <div class="empty"><i class="bi bi-chat-square-dots"></i>No quotations yet. Suppliers in @r.Region have been notified.</div>
+            }
+            else
+            {
+                <div class="card-body">
+                    @if (status == SupplyRequestStatus.Submitted)
+                    {
+                        <div class="alert alert-info py-2 small"><i class="bi bi-info-circle me-1"></i>You can compare quotations now and confirm an order once the officer approves the request.</div>
+                    }
+                    <div class="row row-cols-1 row-cols-md-2 g-3">
+                        @foreach (var q in Model.Quotations)
+                        {
+                            var isBest = q.Id == bestId;
+                            <div class="col">
+                                <div class="card h-100 @(isBest ? "best-offer" : "")">
+                                    <div class="card-body">
+                                        <div class="d-flex justify-content-between align-items-start">
+                                            <div>
+                                                <div class="fw-semibold">@q.CompanyName</div>
+                                                <div class="small text-muted">@q.SupplierName</div>
+                                            </div>
+                                            @if (isBest) { <span class="badge text-bg-success">Best price</span> }
+                                            else { <span class="badge @Ui.Badge(q.Status)">@q.Status</span> }
+                                        </div>
+                                        <div class="fs-4 fw-semibold mt-2">@Ui.Lkr(q.TotalPrice)</div>
+                                        <div class="small text-muted mb-2">@Ui.Lkr(q.UnitPrice) per @r.Unit</div>
+                                        <ul class="small list-unstyled mb-2">
+                                            <li><i class="bi bi-box-seam me-1"></i>@Ui.Qty(q.AvailableQuantity) of @Ui.Qty(q.RequestedQuantity) @r.Unit available
+                                                @if (q.AvailableQuantity < q.RequestedQuantity) { <span class="text-warning">(partial)</span> }</li>
+                                            <li><i class="bi bi-truck me-1"></i>Delivery in @q.EstimatedDeliveryDays day(s)</li>
+                                        </ul>
+                                        @if (!string.IsNullOrEmpty(q.Notes)) { <p class="small fst-italic mb-2">"@q.Notes"</p> }
+                                        @if (status == SupplyRequestStatus.Approved && q.Status == QuotationStatus.Pending)
+                                        {
+                                            <form asp-action="ConfirmOrder" asp-route-id="@r.Id" method="post"
+                                                  onsubmit="return confirm('Confirm this order for @Ui.Lkr(q.TotalPrice)? Other quotations will be declined.');">
+                                                <input type="hidden" name="quotationId" value="@q.Id" />
+                                                <button class="btn btn-primary btn-sm w-100" type="submit">Select &amp; confirm order</button>
+                                            </form>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>

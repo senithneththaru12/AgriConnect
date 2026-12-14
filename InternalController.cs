@@ -1,48 +1,66 @@
-using AgriConnect.AdminService.Data;
-using AgriConnect.AdminService.Services;
+using AgriConnect.FarmerService.Data;
+using AgriConnect.FarmerService.Services;
+using AgriConnect.Shared;
 using AgriConnect.Shared.Contracts;
+using AgriConnect.Shared.Errors;
 using AgriConnect.Shared.Security;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
-namespace AgriConnect.AdminService.Controllers;
+namespace AgriConnect.FarmerService.Controllers;
 
-/// <summary>Service-to-service endpoints (protected by the internal API key, not exposed by the gateway).</summary>
+/// <summary>Service-to-service endpoints (internal API key, not routed by the gateway).</summary>
 [ApiController]
 [Route("api/internal")]
 [InternalApi]
-public class InternalController(AdminDbContext db, UserAccountService accounts) : ControllerBase
+public class InternalController(FarmerDbContext db, SupplyRequestWorkflow workflow) : ControllerBase
 {
-    /// <summary>Called by the Farmer and Supplier services during self-registration.</summary>
-    [HttpPost("users")]
-    public async Task<ActionResult<CreateUserResponse>> CreateUser(CreateUserRequest request)
+    /// <summary>Officer service → decision on a supply request.</summary>
+    [HttpPut("supply-requests/{id:int}/verification")]
+    public async Task<IActionResult> ApplyVerification(int id, VerificationResultRequest request)
     {
-        var user = await accounts.CreateAsync(request);
-        db.ActivityLogs.Add(new ActivityLog
-        {
-            ServiceName = "Admin", UserId = user.Id, Action = "UserRegistered",
-            Details = $"{user.Role} {user.Email} ({user.Region})"
-        });
-        await db.SaveChangesAsync();
-        return new CreateUserResponse(user.Id);
-    }
-
-    /// <summary>Compensating action: removes an account when profile creation failed in another service.</summary>
-    [HttpDelete("users/{id:int}")]
-    public async Task<IActionResult> DeleteUser(int id)
-    {
-        await accounts.DeleteAsync(id);
+        await workflow.ApplyVerificationAsync(id, request);
         return NoContent();
     }
 
-    [HttpPost("activity")]
-    public async Task<IActionResult> LogActivity(ActivityLogRequest request)
+    /// <summary>Supplier service → delivery progress for an order.</summary>
+    [HttpPut("orders/{id:int}/delivery")]
+    public async Task<IActionResult> ApplyDelivery(int id, UpdateOrderDeliveryRequest request)
     {
-        db.ActivityLogs.Add(new ActivityLog
+        await workflow.ApplyDeliveryUpdateAsync(id, request.Status);
+        return NoContent();
+    }
+
+    /// <summary>Officer service → list farmers (e.g. to target recommendations).</summary>
+    [HttpGet("farmers")]
+    public async Task<ActionResult<List<FarmerSummaryDto>>> Farmers([FromQuery] string? region)
+    {
+        var query = db.Farmers.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(region)) query = query.Where(f => f.Region == region);
+        return await query.OrderBy(f => f.FullName)
+            .Select(f => new FarmerSummaryDto(f.UserId, f.FullName, f.Region, f.FarmName)).ToListAsync();
+    }
+
+    [HttpGet("farmers/{id:int}")]
+    public async Task<ActionResult<FarmerProfileDto>> Farmer(int id) =>
+        (await db.Farmers.FindAsync(id) ?? throw ApiException.NotFound("Farmer")).ToDto();
+
+    /// <summary>Admin service → analytics.</summary>
+    [HttpGet("stats")]
+    public async Task<ActionResult<ServiceStatsDto>> Stats()
+    {
+        var statuses = await db.SupplyRequests.Select(r => r.Status).ToListAsync();
+        var orderTotals = await db.Orders.Where(o => o.DeliveryStatus != DeliveryStatus.Cancelled)
+            .Select(o => o.TotalAmount).ToListAsync();
+
+        return new ServiceStatsDto("Farmer", true, new Dictionary<string, decimal>
         {
-            ServiceName = request.ServiceName, UserId = request.UserId,
-            Action = request.Action, Details = request.Details
+            ["Farmers"] = await db.Farmers.CountAsync(),
+            ["Supply requests"] = statuses.Count,
+            ["Awaiting verification"] = statuses.Count(s => s == SupplyRequestStatus.Submitted),
+            ["Orders"] = orderTotals.Count,
+            ["Order value (LKR)"] = orderTotals.Sum(),
+            ["Active crop listings"] = await db.CropListings.CountAsync(c => c.IsAvailable)
         });
-        await db.SaveChangesAsync();
-        return Accepted();
     }
 }

@@ -1,0 +1,35 @@
+@model List<SupplyRequestDto>
+@{
+    ViewData["Title"] = "Supply requests";
+}
+<div class="page-head">
+    <div><h1>Supply requests</h1><p>Track verification, compare quotations and confirm orders.</p></div>
+    <a class="btn btn-primary" asp-action="NewRequest"><i class="bi bi-plus-lg me-1"></i>New request</a>
+</div>
+<div class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="empty"><i class="bi bi-inbox"></i>You haven't requested any supplies yet.</div>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table table-hover mb-0">
+            <thead><tr><th>#</th><th>Item</th><th>Category</th><th class="num">Quantity</th><th>Preferred date</th><th>Officer</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td>#@r.Id</td>
+                    <td>@r.ItemName</td>
+                    <td>@r.Category</td>
+                    <td class="num">@Ui.Qty(r.Quantity) @r.Unit</td>
+                    <td>@Ui.Date(r.PreferredDate)</td>
+                    <td>@(r.OfficerName ?? "—")</td>
+                    <td><span class="badge @Ui.Badge(r.Status)">@r.Status</span></td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-primary" asp-action="RequestDetails" asp-route-id="@r.Id">@(r.Status == SupplyRequestStatus.Approved ? "Choose supplier" : "View")</a></td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>

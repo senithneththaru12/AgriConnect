@@ -1,0 +1,56 @@
+@model FarmerRegistrationRequest
+@{
+    ViewData["Title"] = "Farmer registration";
+}
+<div class="form-section mx-auto">
+    <div class="page-head"><div><h1>Register as a farmer</h1><p>Create your AgriConnect account and farm profile.</p></div></div>
+    <div class="card"><div class="card-body p-4">
+        <form asp-action="RegisterFarmer" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="FullName" class="form-label">Full name</label>
+                    <input asp-for="FullName" class="form-control" />
+                    <span asp-validation-for="FullName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Phone" class="form-label">Mobile number</label>
+                    <input asp-for="Phone" class="form-control" placeholder="07XXXXXXXX" />
+                    <span asp-validation-for="Phone" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="username" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="FarmName" class="form-label">Farm name</label>
+                    <input asp-for="FarmName" class="form-control" />
+                    <span asp-validation-for="FarmName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="Region" class="form-label"></label>
+                    <select asp-for="Region" asp-items="@(new SelectList(Lookups.Regions))" class="form-select"><option value="">Choose…</option></select>
+                    <span asp-validation-for="Region" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="LandSizeAcres" class="form-label">Land size (acres)</label>
+                    <input asp-for="LandSizeAcres" class="form-control" step="0.1" />
+                    <span asp-validation-for="LandSizeAcres" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Address" class="form-label"></label>
+                    <input asp-for="Address" class="form-control" />
+                    <span asp-validation-for="Address" class="text-danger small"></span>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary mt-4">Create account</button>
+        </form>
+    </div></div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

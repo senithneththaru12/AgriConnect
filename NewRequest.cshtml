@@ -1,0 +1,51 @@
+@model CreateSupplyRequestRequest
+@{
+    ViewData["Title"] = "New supply request";
+}
+<div class="form-section">
+    <div class="page-head"><div><h1>New supply request</h1><p>Suppliers in your region will quote, and your agriculture officer will verify the request.</p></div></div>
+    <div class="card"><div class="card-body p-4">
+        <form asp-action="NewRequest" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label asp-for="ItemName" class="form-label">Item name</label>
+                    <input asp-for="ItemName" class="form-control" placeholder="e.g. Urea Fertilizer" />
+                    <span asp-validation-for="ItemName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Category" class="form-label"></label>
+                    <select asp-for="Category" asp-items="@(new SelectList(Lookups.SupplyCategories))" class="form-select"></select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Quantity" class="form-label"></label>
+                    <input asp-for="Quantity" class="form-control" step="0.01" />
+                    <span asp-validation-for="Quantity" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Unit" class="form-label"></label>
+                    <select asp-for="Unit" asp-items="@(new SelectList(Lookups.Units))" class="form-select"></select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="PreferredDate" class="form-label">Preferred delivery date</label>
+                    <input asp-for="PreferredDate" class="form-control" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                    <span asp-validation-for="PreferredDate" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="DeliveryLocation" class="form-label">Delivery location</label>
+                    <input asp-for="DeliveryLocation" class="form-control" />
+                    <span asp-validation-for="DeliveryLocation" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Notes" class="form-label">Notes for suppliers and officer (optional)</label>
+                    <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
+                </div>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Submit request</button>
+                <a asp-action="Requests" class="btn btn-link">Cancel</a>
+            </div>
+        </form>
+    </div></div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

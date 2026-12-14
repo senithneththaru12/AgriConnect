@@ -1,0 +1,39 @@
+@model List<CropListingDto>
+@{
+    ViewData["Title"] = "My crop listings";
+}
+<div class="page-head">
+    <div><h1>My crop listings</h1><p>Listings marked available appear on the public marketplace.</p></div>
+    <a class="btn btn-primary" asp-action="CropForm"><i class="bi bi-plus-lg me-1"></i>New listing</a>
+</div>
+<div class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="empty"><i class="bi bi-basket"></i>You have no crop listings yet.</div>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table mb-0">
+            <thead><tr><th>Crop</th><th class="num">Quantity</th><th class="num">Price</th><th>Harvested</th><th>Location</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var c in Model)
+            {
+                <tr>
+                    <td><div class="fw-semibold">@c.CropName</div><div class="small text-muted">@c.Variety</div></td>
+                    <td class="num">@Ui.Qty(c.Quantity) @c.Unit</td>
+                    <td class="num">@Ui.Lkr(c.PricePerUnit) / @c.Unit</td>
+                    <td>@Ui.Date(c.HarvestDate)</td>
+                    <td>@c.Location</td>
+                    <td>@if (c.IsAvailable) { <span class="badge text-bg-success">Available</span> } else { <span class="badge text-bg-secondary">Hidden</span> }</td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" asp-action="CropForm" asp-route-id="@c.Id">Edit</a>
+                        <form asp-action="DeleteCrop" asp-route-id="@c.Id" method="post" class="d-inline" onsubmit="return confirm('Delete this listing?');">
+                            <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Delete"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>

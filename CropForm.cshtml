@@ -1,0 +1,60 @@
+@model CropListingRequest
+@{
+    int? id = ViewBag.Id;
+    ViewData["Title"] = id is null ? "New crop listing" : "Edit crop listing";
+}
+<div class="form-section">
+    <div class="page-head"><div><h1>@ViewData["Title"]</h1><p>Buyers and suppliers will see your name and phone number to contact you.</p></div></div>
+    <div class="card"><div class="card-body p-4">
+        <form asp-action="CropForm" asp-route-id="@id" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="CropName" class="form-label">Crop</label>
+                    <input asp-for="CropName" class="form-control" placeholder="e.g. Paddy" />
+                    <span asp-validation-for="CropName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Variety" class="form-label">Variety (optional)</label>
+                    <input asp-for="Variety" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Quantity" class="form-label"></label>
+                    <input asp-for="Quantity" class="form-control" step="0.01" />
+                    <span asp-validation-for="Quantity" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Unit" class="form-label"></label>
+                    <select asp-for="Unit" asp-items="@(new SelectList(Lookups.Units))" class="form-select"></select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="PricePerUnit" class="form-label">Price per unit (LKR)</label>
+                    <input asp-for="PricePerUnit" class="form-control" step="0.01" />
+                    <span asp-validation-for="PricePerUnit" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="HarvestDate" class="form-label">Harvest date</label>
+                    <input asp-for="HarvestDate" class="form-control" />
+                </div>
+                <div class="col-md-8">
+                    <label asp-for="Location" class="form-label">Pickup location</label>
+                    <input asp-for="Location" class="form-control" />
+                    <span asp-validation-for="Location" class="text-danger small"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Description" class="form-label">Description</label>
+                    <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                </div>
+                <div class="col-12 form-check ms-1">
+                    <input asp-for="IsAvailable" class="form-check-input" />
+                    <label asp-for="IsAvailable" class="form-check-label">Show on the marketplace</label>
+                </div>
+            </div>
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Save listing</button>
+                <a asp-action="Crops" class="btn btn-link">Cancel</a>
+            </div>
+        </form>
+    </div></div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

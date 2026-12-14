@@ -1,0 +1,57 @@
+@model SupplierDashboardDto
+@{
+    ViewData["Title"] = "Supplier dashboard";
+    var profile = (SupplierProfileDto)ViewBag.Profile;
+}
+<div class="page-head">
+    <div><h1>@profile.CompanyName</h1><p>@profile.FullName · @profile.Region region · Reg. @profile.BusinessRegNo</p></div>
+    <a class="btn btn-primary" asp-action="OpenRequests"><i class="bi bi-inbox me-1"></i>Open requests (@Model.OpenRequests)</a>
+</div>
+
+<div class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
+    <partial name="_Stat" model="@(("Open requests in region", Model.OpenRequests.ToString(), "inbox"))" />
+    <partial name="_Stat" model="@(("Quotations accepted", $"{Model.QuotationsAccepted} / {Model.QuotationsSubmitted}", "patch-check"))" />
+    <partial name="_Stat" model="@(("Deliveries in progress", Model.PendingDeliveries.ToString(), "truck"))" />
+    <partial name="_Stat" model="@(("Delivered revenue", Ui.Lkr(Model.Revenue), "cash-stack"))" />
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between"><span>Recent quotations</span><a asp-action="Quotations" class="small">View all</a></div>
+            @if (Model.RecentQuotations.Count == 0)
+            {
+                <div class="empty"><i class="bi bi-chat-square-dots"></i>No quotations submitted yet.</div>
+            }
+            else
+            {
+                <div class="table-responsive"><table class="table mb-0">
+                    <thead><tr><th>#</th><th>Request</th><th>Item</th><th class="num">Total</th><th>Status</th></tr></thead>
+                    <tbody>
+                    @foreach (var q in Model.RecentQuotations)
+                    {
+                        <tr><td>#@q.Id</td><td>#@q.SupplyRequestId</td><td>@q.ItemName</td><td class="num">@Ui.Lkr(q.TotalPrice)</td><td><span class="badge @Ui.Badge(q.Status)">@q.Status</span></td></tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between"><span>Low stock</span><a asp-action="Inventory" class="small">Inventory</a></div>
+            <ul class="list-group list-group-flush">
+                @foreach (var i in Model.LowStock)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>@i.ItemName</span><span class="text-danger fw-semibold">@Ui.Qty(i.StockQuantity) @i.Unit</span>
+                    </li>
+                }
+                @if (Model.LowStock.Count == 0) { <li class="list-group-item text-muted">All items are above reorder level.</li> }
+            </ul>
+        </div>
+        <div class="card mt-3">
+            <div class="card-body small d-flex justify-content-between"><span>Completed deliveries</span><strong>@Model.CompletedDeliveries</strong></div>
+        </div>
+    </div>
+</div>

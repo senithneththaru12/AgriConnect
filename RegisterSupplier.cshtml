@@ -1,0 +1,56 @@
+@model SupplierRegistrationRequest
+@{
+    ViewData["Title"] = "Supplier registration";
+}
+<div class="form-section mx-auto">
+    <div class="page-head"><div><h1>Register as a supplier</h1><p>Receive supply requests from farmers in your region.</p></div></div>
+    <div class="card"><div class="card-body p-4">
+        <form asp-action="RegisterSupplier" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="CompanyName" class="form-label">Company name</label>
+                    <input asp-for="CompanyName" class="form-control" />
+                    <span asp-validation-for="CompanyName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="BusinessRegNo" class="form-label">Business registration no.</label>
+                    <input asp-for="BusinessRegNo" class="form-control" />
+                    <span asp-validation-for="BusinessRegNo" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="FullName" class="form-label">Contact person</label>
+                    <input asp-for="FullName" class="form-control" />
+                    <span asp-validation-for="FullName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Phone" class="form-label">Phone</label>
+                    <input asp-for="Phone" class="form-control" />
+                    <span asp-validation-for="Phone" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label"></label>
+                    <input asp-for="Email" class="form-control" autocomplete="username" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Password" class="form-label"></label>
+                    <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Region" class="form-label">Service region</label>
+                    <select asp-for="Region" asp-items="@(new SelectList(Lookups.Regions))" class="form-select"><option value="">Choose…</option></select>
+                    <span asp-validation-for="Region" class="text-danger small"></span>
+                </div>
+                <div class="col-md-8">
+                    <label asp-for="Address" class="form-label"></label>
+                    <input asp-for="Address" class="form-control" />
+                    <span asp-validation-for="Address" class="text-danger small"></span>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary mt-4">Create account</button>
+        </form>
+    </div></div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

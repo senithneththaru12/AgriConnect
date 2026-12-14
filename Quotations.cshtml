@@ -1,0 +1,41 @@
+@model List<QuotationDto>
+@{
+    ViewData["Title"] = "My quotations";
+}
+<div class="page-head"><div><h1>My quotations</h1><p>Pending quotations can be withdrawn until the farmer chooses a supplier.</p></div></div>
+<div class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="empty"><i class="bi bi-chat-square-dots"></i>You haven't sent any quotations yet.</div>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table mb-0">
+            <thead><tr><th>#</th><th>Request</th><th>Item</th><th class="num">Unit price</th><th class="num">Quantity</th><th class="num">Total</th><th>Delivery</th><th>Sent</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var q in Model)
+            {
+                <tr>
+                    <td>#@q.Id</td>
+                    <td>#@q.SupplyRequestId</td>
+                    <td>@q.ItemName</td>
+                    <td class="num">@Ui.Lkr(q.UnitPrice)</td>
+                    <td class="num">@Ui.Qty(Math.Min(q.AvailableQuantity, q.RequestedQuantity))</td>
+                    <td class="num fw-semibold">@Ui.Lkr(q.TotalPrice)</td>
+                    <td>@q.EstimatedDeliveryDays day(s)</td>
+                    <td>@Ui.Stamp(q.CreatedAt)</td>
+                    <td><span class="badge @Ui.Badge(q.Status)">@q.Status</span></td>
+                    <td class="text-end">
+                        @if (q.Status == QuotationStatus.Pending)
+                        {
+                            <form asp-action="WithdrawQuotation" asp-route-id="@q.Id" method="post" onsubmit="return confirm('Withdraw this quotation?');">
+                                <button class="btn btn-sm btn-outline-danger" type="submit">Withdraw</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>

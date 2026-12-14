@@ -1,0 +1,42 @@
+@model List<IncomingRequestDto>
+@{
+    ViewData["Title"] = "Open supply requests";
+}
+<div class="page-head"><div><h1>Open supply requests</h1><p>Requests from farmers in @User.GetRegion() that are accepting quotations.</p></div></div>
+<div class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="empty"><i class="bi bi-inbox"></i>No open requests in your region right now.</div>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table mb-0">
+            <thead><tr><th>#</th><th>Farmer</th><th>Item</th><th class="num">Quantity</th><th>Deliver to</th><th>By</th><th>Your stock</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td>#@r.SupplyRequestId</td>
+                    <td>@r.FarmerName</td>
+                    <td><div class="fw-semibold">@r.ItemName</div><div class="small text-muted">@r.Category</div></td>
+                    <td class="num">@Ui.Qty(r.Quantity) @r.Unit</td>
+                    <td>@r.DeliveryLocation</td>
+                    <td>@Ui.Date(r.PreferredDate)</td>
+                    <td>
+                        @if (r.StockAvailable is { } stock)
+                        {
+                            <span class="@(stock >= r.Quantity ? "text-success" : "text-warning")">@Ui.Qty(stock) @r.Unit</span>
+                        }
+                        else { <span class="text-muted">Not stocked</span> }
+                    </td>
+                    <td><span class="badge @Ui.Badge(r.Status)">@(r.Status == SupplyRequestStatus.Submitted ? "Awaiting officer" : "Officer approved")</span></td>
+                    <td class="text-end">
+                        @if (r.AlreadyQuoted) { <span class="badge text-bg-light border">Quoted</span> }
+                        else { <a class="btn btn-sm btn-primary" asp-action="Quote" asp-route-id="@r.SupplyRequestId">Send quotation</a> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>

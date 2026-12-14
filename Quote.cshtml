@@ -1,0 +1,71 @@
+@model QuoteViewModel
+@{
+    var r = Model.Request;
+    ViewData["Title"] = $"Quote for request #{r.SupplyRequestId}";
+}
+<div class="page-head"><div><h1>Quote for request #@r.SupplyRequestId</h1><p>@r.FarmerName needs @Ui.Qty(r.Quantity) @r.Unit of @r.ItemName by @Ui.Date(r.PreferredDate).</p></div></div>
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">Request</div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item d-flex justify-content-between"><span>Item</span><strong>@r.ItemName</strong></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Category</span><span>@r.Category</span></li>
+                <li class="list-group-item d-flex justify-content-between"><span>Quantity</span><strong>@Ui.Qty(r.Quantity) @r.Unit</strong></li>
+                <li class="list-group-item"><div class="small text-muted">Deliver to</div>@r.DeliveryLocation</li>
+                @if (!string.IsNullOrEmpty(r.Notes)) { <li class="list-group-item"><div class="small text-muted">Farmer's notes</div>@r.Notes</li> }
+                <li class="list-group-item d-flex justify-content-between"><span>Your stock</span><strong>@(r.StockAvailable is { } s ? $"{Ui.Qty(s)} {r.Unit}" : "Not stocked")</strong></li>
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card"><div class="card-body p-4">
+            <form asp-action="Quote" asp-route-id="@r.SupplyRequestId" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2" role="alert"></div>
+                <input type="hidden" asp-for="Quotation.SupplyRequestId" />
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="Quotation.UnitPrice" class="form-label">Unit price (LKR / @r.Unit)</label>
+                        <input asp-for="Quotation.UnitPrice" class="form-control" step="0.01" id="unitPrice" />
+                        <span asp-validation-for="Quotation.UnitPrice" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Quotation.AvailableQuantity" class="form-label">Quantity you can supply</label>
+                        <input asp-for="Quotation.AvailableQuantity" class="form-control" step="0.01" id="availableQty" />
+                        <span asp-validation-for="Quotation.AvailableQuantity" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="Quotation.EstimatedDeliveryDays" class="form-label">Delivery time (days)</label>
+                        <input asp-for="Quotation.EstimatedDeliveryDays" class="form-control" />
+                        <span asp-validation-for="Quotation.EstimatedDeliveryDays" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Quotation.Notes" class="form-label">Notes (optional)</label>
+                        <textarea asp-for="Quotation.Notes" class="form-control" rows="2" placeholder="e.g. Free delivery within 20 km"></textarea>
+                    </div>
+                </div>
+                <div class="alert alert-light border mt-3 mb-0">Quotation total: <strong id="quoteTotal">—</strong></div>
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Send quotation</button>
+                    <a asp-action="OpenRequests" class="btn btn-link">Cancel</a>
+                </div>
+            </form>
+        </div></div>
+    </div>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const requested = @r.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const price = document.getElementById('unitPrice');
+            const qty = document.getElementById('availableQty');
+            const out = document.getElementById('quoteTotal');
+            function update() {
+                const total = (parseFloat(price.value) || 0) * Math.min(requested, parseFloat(qty.value) || 0);
+                out.textContent = 'LKR ' + total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+            price.addEventListener('input', update); qty.addEventListener('input', update); update();
+        })();
+    </script>
+}

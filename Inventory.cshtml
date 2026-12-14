@@ -1,0 +1,39 @@
+@model List<InventoryItemDto>
+@{
+    ViewData["Title"] = "Inventory";
+}
+<div class="page-head">
+    <div><h1>Inventory</h1><p>Stock levels are checked when you quote and reduced automatically when an order is confirmed.</p></div>
+    <a class="btn btn-primary" asp-action="InventoryForm"><i class="bi bi-plus-lg me-1"></i>Add item</a>
+</div>
+<div class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="empty"><i class="bi bi-box-seam"></i>Your inventory is empty.</div>
+    }
+    else
+    {
+        <div class="table-responsive"><table class="table mb-0">
+            <thead><tr><th>Item</th><th>Category</th><th class="num">In stock</th><th class="num">Reorder level</th><th class="num">Unit price</th><th>Updated</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var i in Model)
+            {
+                <tr class="@(i.IsLowStock ? "table-warning" : "")">
+                    <td class="fw-semibold">@i.ItemName @if (i.IsLowStock) { <span class="badge text-bg-warning ms-1">Low</span> }</td>
+                    <td>@i.Category</td>
+                    <td class="num">@Ui.Qty(i.StockQuantity) @i.Unit</td>
+                    <td class="num">@Ui.Qty(i.ReorderLevel)</td>
+                    <td class="num">@Ui.Lkr(i.UnitPrice)</td>
+                    <td>@Ui.Stamp(i.UpdatedAt)</td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" asp-action="InventoryForm" asp-route-id="@i.Id">Edit</a>
+                        <form asp-action="DeleteInventoryItem" asp-route-id="@i.Id" method="post" class="d-inline" onsubmit="return confirm('Remove this item?');">
+                            <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Delete"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>

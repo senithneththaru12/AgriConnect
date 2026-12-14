@@ -1,0 +1,33 @@
+@model ActivityViewModel
+@{
+    ViewData["Title"] = "Activity log";
+    string[] services = ["Admin", "Farmer", "Supplier", "Officer"];
+}
+<div class="page-head">
+    <div><h1>Activity log</h1><p>Audit trail sent to the Admin service by every microservice.</p></div>
+    <div class="btn-group" role="group" aria-label="Filter by service">
+        <a class="btn btn-sm @(Model.Service is null ? "btn-primary" : "btn-outline-primary")" asp-action="Activity">All</a>
+        @foreach (var s in services)
+        {
+            <a class="btn btn-sm @(Model.Service == s ? "btn-primary" : "btn-outline-primary")" asp-action="Activity" asp-route-service="@s">@s</a>
+        }
+    </div>
+</div>
+<div class="card">
+    <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th>Time</th><th>Service</th><th>User</th><th>Action</th><th>Details</th></tr></thead>
+        <tbody>
+        @foreach (var a in Model.Entries)
+        {
+            <tr>
+                <td class="text-nowrap">@Ui.Stamp(a.Timestamp)</td>
+                <td><span class="badge text-bg-light border">@a.ServiceName</span></td>
+                <td>@(a.UserId?.ToString() ?? "—")</td>
+                <td class="fw-semibold">@a.Action</td>
+                <td>@a.Details</td>
+            </tr>
+        }
+        @if (Model.Entries.Count == 0) { <tr><td colspan="5" class="empty">No activity recorded.</td></tr> }
+        </tbody>
+    </table></div>
+</div>

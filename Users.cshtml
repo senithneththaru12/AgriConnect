@@ -1,0 +1,50 @@
+@model UsersViewModel
+@{
+    ViewData["Title"] = "User accounts";
+    var me = User.FindFirst(AgriClaims.UserId)?.Value;
+}
+<div class="page-head">
+    <div><h1>User accounts</h1><p>Deactivated users can no longer sign in to any service.</p></div>
+    <a class="btn btn-primary" asp-action="CreateOfficer"><i class="bi bi-person-plus me-1"></i>Add agriculture officer</a>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <select name="role" class="form-select" aria-label="Role">
+            <option value="">All roles</option>
+            @foreach (var r in Roles.All) { <option value="@r" selected="@(r == Model.Role)">@r</option> }
+        </select>
+    </div>
+    <div class="col-md-6"><input name="search" value="@Model.Search" class="form-control" placeholder="Search by name or email" aria-label="Search" /></div>
+    <div class="col-md-3 d-grid"><button class="btn btn-outline-primary" type="submit">Filter</button></div>
+</form>
+
+<div class="card">
+    <div class="table-responsive"><table class="table mb-0">
+        <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Region</th><th>Joined</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var u in Model.Users)
+        {
+            <tr class="@(u.IsActive ? "" : "text-muted")">
+                <td class="fw-semibold">@u.FullName</td>
+                <td>@u.Email</td>
+                <td>@u.Phone</td>
+                <td>@u.Role</td>
+                <td>@u.Region</td>
+                <td>@Ui.Date(u.CreatedAt)</td>
+                <td>@if (u.IsActive) { <span class="badge text-bg-success">Active</span> } else { <span class="badge text-bg-secondary">Deactivated</span> }</td>
+                <td class="text-end">
+                    @if (u.Id.ToString() != me)
+                    {
+                        <form asp-action="SetStatus" asp-route-id="@u.Id" method="post" class="d-inline">
+                            <input type="hidden" name="isActive" value="@((!u.IsActive).ToString().ToLower())" />
+                            <button class="btn btn-sm @(u.IsActive ? "btn-outline-danger" : "btn-outline-success")" type="submit">@(u.IsActive ? "Deactivate" : "Activate")</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+        @if (Model.Users.Count == 0) { <tr><td colspan="8" class="empty">No users match the filter.</td></tr> }
+        </tbody>
+    </table></div>
+</div>
